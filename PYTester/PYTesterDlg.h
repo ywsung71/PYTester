@@ -35,7 +35,7 @@ protected:
 public:
 	// Python 스크립트 실행 관련 변수
 	CEdit m_editScript;
-	CEdit m_editOutput;
+	CListBox m_listOutput;
 	CEdit m_editPythonPath;
 	CString m_strPythonPath;
 	CString m_strScriptContent;
@@ -58,7 +58,7 @@ public:
 	void LoadSettings();
 	void SaveSettings();
 	void ResizeControls();
-	void AppendOutput(const CString& text);
+	void AddLogLine(const CString& text);
 	DWORD WINAPI ReadOutputThread(LPVOID lpParam);
 	static DWORD WINAPI StaticReadOutputThread(LPVOID lpParam);
 };

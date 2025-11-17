@@ -8,6 +8,7 @@
 #include "afxdialogex.h"
 #include <fstream>
 #include <string>
+#include <vector>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -68,7 +69,7 @@ void CPYTesterDlg::DoDataExchange(CDataExchange* pDX)
 {
 	CDialogEx::DoDataExchange(pDX);
 	DDX_Control(pDX, IDC_EDIT_SCRIPT, m_editScript);
-	DDX_Control(pDX, IDC_EDIT_OUTPUT, m_editOutput);
+	DDX_Control(pDX, IDC_LIST_OUTPUT, m_listOutput);
 	DDX_Control(pDX, IDC_EDIT_PYTHON_PATH, m_editPythonPath);
 }
 
@@ -117,9 +118,21 @@ BOOL CPYTesterDlg::OnInitDialog()
 	SetIcon(m_hIcon, TRUE);			// 큰 아이콘을 설정합니다.
 	SetIcon(m_hIcon, FALSE);		// 작은 아이콘을 설정합니다.
 
-	ShowWindow(SW_MAXIMIZE);
+	// 화면 크기의 80%로 창 크기 설정
+	int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+	int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+	int windowWidth = static_cast<int>(screenWidth * 0.8);
+	int windowHeight = static_cast<int>(screenHeight * 0.8);
+	int windowX = (screenWidth - windowWidth) / 2;
+	int windowY = (screenHeight - windowHeight) / 2;
+	
+	//SetWindowPos(NULL, windowX, windowY, windowWidth, windowHeight, SWP_NOZORDER);
+	ShowWindow(SW_SHOW);
 
 	// TODO: 여기에 추가 초기화 작업을 추가합니다.
+
+	// ListBox 설정
+	m_listOutput.SetHorizontalExtent(4000);
 
 	// 설정 로드
 	LoadSettings();
@@ -207,64 +220,87 @@ void CPYTesterDlg::ResizeControls()
 	CRect rcClient;
 	GetClientRect(&rcClient);
 
-	int margin = 7;
-	int buttonHeight = 20;
-	int editHeight = 14;
-	int labelHeight = 8;
+	int margin = 10;
+	int buttonWidth = 80;
+	int buttonHeight = 25;
+	int editHeight = 22;
+	int labelHeight = 14;
+	int browseButtonWidth = 80;
+
+	int currentY = margin;
 
 	// Python 경로 컨트롤
 	CWnd* pPythonLabel = GetDlgItem(IDC_STATIC_PYTHON_PATH);
 	CWnd* pBrowseBtn = GetDlgItem(IDC_BTN_BROWSE_PYTHON);
 	if (pPythonLabel && pBrowseBtn && ::IsWindow(m_editPythonPath.m_hWnd))
 	{
-		pPythonLabel->SetWindowPos(NULL, margin, margin + 3, 60, labelHeight, SWP_NOZORDER);
-		m_editPythonPath.SetWindowPos(NULL, 70, margin, rcClient.Width() - 140, editHeight, SWP_NOZORDER);
-		pBrowseBtn->SetWindowPos(NULL, rcClient.Width() - 65, margin, 60, editHeight, SWP_NOZORDER);
+		int labelWidth = 90;
+		pPythonLabel->SetWindowPos(NULL, margin, currentY + 4, labelWidth, labelHeight, SWP_NOZORDER);
+		m_editPythonPath.SetWindowPos(NULL, margin + labelWidth + 5, currentY, 
+			rcClient.Width() - margin * 2 - labelWidth - browseButtonWidth - 10, editHeight, SWP_NOZORDER);
+		pBrowseBtn->SetWindowPos(NULL, rcClient.Width() - margin - browseButtonWidth, currentY, 
+			browseButtonWidth, editHeight, SWP_NOZORDER);
 	}
 
+	currentY += editHeight + margin;
+
 	// 스크립트 레이블 및 버튼
-	int scriptLabelY = margin + editHeight + margin;
 	CWnd* pScriptLabel = GetDlgItem(IDC_STATIC_SCRIPT);
 	CWnd* pOpenBtn = GetDlgItem(IDC_BTN_OPEN_SCRIPT);
 	CWnd* pSaveBtn = GetDlgItem(IDC_BTN_SAVE_SCRIPT);
 	if (pScriptLabel && pOpenBtn && pSaveBtn)
 	{
-		pScriptLabel->SetWindowPos(NULL, margin, scriptLabelY + 3, 40, labelHeight, SWP_NOZORDER);
-		pOpenBtn->SetWindowPos(NULL, rcClient.Width() - 68, scriptLabelY, 30, editHeight, SWP_NOZORDER);
-		pSaveBtn->SetWindowPos(NULL, rcClient.Width() - 35, scriptLabelY, 30, editHeight, SWP_NOZORDER);
+		int scriptButtonWidth = 60;
+		pScriptLabel->SetWindowPos(NULL, margin, currentY + 4, 50, labelHeight, SWP_NOZORDER);
+		pSaveBtn->SetWindowPos(NULL, rcClient.Width() - margin - scriptButtonWidth, currentY, 
+			scriptButtonWidth, editHeight, SWP_NOZORDER);
+		pOpenBtn->SetWindowPos(NULL, rcClient.Width() - margin - scriptButtonWidth * 2 - 5, currentY, 
+			scriptButtonWidth, editHeight, SWP_NOZORDER);
 	}
 
-	// 스크립트 편집기
-	int scriptY = scriptLabelY + editHeight + 3;
-	int scriptHeight = (rcClient.Height() - scriptY - margin * 3 - buttonHeight - labelHeight - 90) / 2;
-	if (scriptHeight < 100) scriptHeight = 100;
-	m_editScript.SetWindowPos(NULL, margin, scriptY, rcClient.Width() - margin * 2, scriptHeight, SWP_NOZORDER);
+	currentY += editHeight + 5;
+
+	// 스크립트 편집기 - 전체 높이의 약 50% 할당
+	int availableHeight = rcClient.Height() - currentY - margin * 3 - buttonHeight - labelHeight - 10;
+	int scriptHeight = availableHeight * 50 / 100;
+	if (scriptHeight < 120) scriptHeight = 120;
+	
+	m_editScript.SetWindowPos(NULL, margin, currentY, 
+		rcClient.Width() - margin * 2, scriptHeight, SWP_NOZORDER);
+
+	currentY += scriptHeight + margin;
 
 	// 실행 버튼들
-	int buttonY = scriptY + scriptHeight + margin;
 	CWnd* pRunBtn = GetDlgItem(IDC_BTN_RUN);
 	CWnd* pStopBtn = GetDlgItem(IDC_BTN_STOP);
 	CWnd* pClearBtn = GetDlgItem(IDC_BTN_CLEAR);
 	if (pRunBtn && pStopBtn && pClearBtn)
 	{
-		pRunBtn->SetWindowPos(NULL, margin, buttonY, 60, buttonHeight, SWP_NOZORDER);
-		pStopBtn->SetWindowPos(NULL, margin + 65, buttonY, 60, buttonHeight, SWP_NOZORDER);
-		pClearBtn->SetWindowPos(NULL, margin + 130, buttonY, 60, buttonHeight, SWP_NOZORDER);
+		pRunBtn->SetWindowPos(NULL, margin, currentY, buttonWidth, buttonHeight, SWP_NOZORDER);
+		pStopBtn->SetWindowPos(NULL, margin + buttonWidth + 5, currentY, buttonWidth, buttonHeight, SWP_NOZORDER);
+		pClearBtn->SetWindowPos(NULL, margin + (buttonWidth + 5) * 2, currentY, buttonWidth, buttonHeight, SWP_NOZORDER);
 	}
 
+	currentY += buttonHeight + margin;
+
 	// 출력 레이블
-	int outputLabelY = buttonY + buttonHeight + margin;
 	CWnd* pOutputLabel = GetDlgItem(IDC_STATIC_OUTPUT);
 	if (pOutputLabel)
 	{
-		pOutputLabel->SetWindowPos(NULL, margin, outputLabelY, 40, labelHeight, SWP_NOZORDER);
+		pOutputLabel->SetWindowPos(NULL, margin, currentY + 2, 50, labelHeight, SWP_NOZORDER);
 	}
 
-	// 출력 창
-	int outputY = outputLabelY + labelHeight + 3;
-	int outputHeight = rcClient.Height() - outputY - margin;
-	if (outputHeight < 50) outputHeight = 50;
-	m_editOutput.SetWindowPos(NULL, margin, outputY, rcClient.Width() - margin * 2, outputHeight, SWP_NOZORDER);
+	currentY += labelHeight + 5;
+
+	// 출력 ListBox - 남은 공간 모두 사용
+	int outputHeight = rcClient.Height() - currentY - margin;
+	if (outputHeight < 80) outputHeight = 80;
+	
+	m_listOutput.SetWindowPos(NULL, margin, currentY, 
+		rcClient.Width() - margin * 2, outputHeight, SWP_NOZORDER);
+	
+	// ListBox 가로 스크롤 범위 업데이트
+	m_listOutput.SetHorizontalExtent(rcClient.Width() * 3);
 }
 
 void CPYTesterDlg::LoadSettings()
@@ -310,11 +346,38 @@ void CPYTesterDlg::SaveSettings()
 	}
 }
 
-void CPYTesterDlg::AppendOutput(const CString& text)
+void CPYTesterDlg::AddLogLine(const CString& text)
 {
-	int len = m_editOutput.GetWindowTextLength();
-	m_editOutput.SetSel(len, len);
-	m_editOutput.ReplaceSel(text);
+	// 줄바꿈으로 분리하여 ListBox에 추가
+	CString remaining = text;
+	int pos = 0;
+	
+	while (pos != -1)
+	{
+		pos = remaining.Find(_T('\n'));
+		CString line;
+		
+		if (pos != -1)
+		{
+			line = remaining.Left(pos);
+			remaining = remaining.Mid(pos + 1);
+		}
+		else
+		{
+			line = remaining;
+		}
+		
+		// \r 제거
+		line.Replace(_T("\r"), _T(""));
+		
+		// 빈 줄이 아니거나 마지막 줄인 경우 추가
+		if (!line.IsEmpty() || pos != -1)
+		{
+			int index = m_listOutput.AddString(line);
+			// 자동 스크롤 (맨 아래로)
+			m_listOutput.SetTopIndex(index);
+		}
+	}
 }
 
 DWORD WINAPI CPYTesterDlg::StaticReadOutputThread(LPVOID lpParam)
@@ -327,17 +390,34 @@ DWORD WINAPI CPYTesterDlg::ReadOutputThread(LPVOID lpParam)
 {
 	char buffer[4096];
 	DWORD bytesRead;
+	std::string lineBuffer;
 
 	while (m_bRunning && m_hOutputRead)
 	{
 		if (ReadFile(m_hOutputRead, buffer, sizeof(buffer) - 1, &bytesRead, NULL) && bytesRead > 0)
 		{
 			buffer[bytesRead] = '\0';
-			CString output(buffer);
-			AppendOutput(output);
+			lineBuffer += buffer;
+			
+			// 줄바꿈이 있는 경우 처리
+			size_t pos;
+			while ((pos = lineBuffer.find('\n')) != std::string::npos)
+			{
+				std::string line = lineBuffer.substr(0, pos + 1);
+				lineBuffer.erase(0, pos + 1);
+				
+				CString output(line.c_str());
+				AddLogLine(output);
+			}
 		}
 		else
 		{
+			// 남은 버퍼 내용 출력
+			if (!lineBuffer.empty())
+			{
+				CString output(lineBuffer.c_str());
+				AddLogLine(output);
+			}
 			break;
 		}
 	}
@@ -349,7 +429,7 @@ void CPYTesterDlg::OnBnClickedBtnRun()
 {
 	if (m_bRunning)
 	{
-		AppendOutput(_T("이미 실행 중입니다.\r\n"));
+		AddLogLine(_T("이미 실행 중입니다."));
 		return;
 	}
 
@@ -393,8 +473,8 @@ void CPYTesterDlg::OnBnClickedBtnRun()
 	file.write(utf8Script, strlen(utf8Script));
 	file.close();
 
-	// 출력 창 초기화
-	AppendOutput(_T("=== 스크립트 실행 시작 ===\r\n"));
+	// 출력 로그 시작
+	AddLogLine(_T("=== 스크립트 실행 시작 ==="));
 
 	// 파이프 생성
 	SECURITY_ATTRIBUTES sa;
@@ -404,7 +484,7 @@ void CPYTesterDlg::OnBnClickedBtnRun()
 
 	if (!CreatePipe(&m_hOutputRead, &m_hOutputWrite, &sa, 0))
 	{
-		AppendOutput(_T("파이프 생성 실패\r\n"));
+		AddLogLine(_T("파이프 생성 실패"));
 		DeleteFile(scriptPath);
 		return;
 	}
@@ -425,15 +505,15 @@ void CPYTesterDlg::OnBnClickedBtnRun()
 
 	// 명령줄 생성
 	CString cmdLine;
-	cmdLine.Format(_T("\"%s\" \"%s\""), m_strPythonPath, scriptPath);
+	cmdLine.Format(_T("\"%s\" -u \"%s\""), m_strPythonPath, scriptPath);
 
 	// 프로세스 생성
 	m_bRunning = true;
 	if (!CreateProcess(NULL, cmdLine.GetBuffer(), NULL, NULL, TRUE, 
 		CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
 	{
-		AppendOutput(_T("Python 프로세스를 시작할 수 없습니다.\r\n"));
-		AppendOutput(_T("Python 경로를 확인하세요.\r\n"));
+		AddLogLine(_T("Python 프로세스를 시작할 수 없습니다."));
+		AddLogLine(_T("Python 경로를 확인하세요."));
 		m_bRunning = false;
 		CloseHandle(m_hOutputRead);
 		CloseHandle(m_hOutputWrite);
@@ -460,8 +540,8 @@ void CPYTesterDlg::OnBnClickedBtnRun()
 		GetExitCodeProcess(pDlg->m_hProcess, &exitCode);
 		
 		CString msg;
-		msg.Format(_T("\r\n=== 실행 완료 (종료 코드: %d) ===\r\n"), exitCode);
-		pDlg->AppendOutput(msg);
+		msg.Format(_T("=== 실행 완료 (종료 코드: %d) ==="), exitCode);
+		pDlg->AddLogLine(msg);
 		
 		CloseHandle(pDlg->m_hProcess);
 		if (pDlg->m_hOutputRead)
@@ -484,18 +564,18 @@ void CPYTesterDlg::OnBnClickedBtnStop()
 {
 	if (!m_bRunning || !m_hProcess)
 	{
-		AppendOutput(_T("실행 중인 프로세스가 없습니다.\r\n"));
+		AddLogLine(_T("실행 중인 프로세스가 없습니다."));
 		return;
 	}
 
-	AppendOutput(_T("\r\n=== 프로세스 중지 중... ===\r\n"));
+	AddLogLine(_T("=== 프로세스 중지 중... ==="));
 	TerminateProcess(m_hProcess, 1);
 	m_bRunning = false;
 }
 
 void CPYTesterDlg::OnBnClickedBtnClear()
 {
-	m_editOutput.SetWindowText(_T(""));
+	m_listOutput.ResetContent();
 }
 
 void CPYTesterDlg::OnBnClickedBtnBrowsePython()
@@ -546,6 +626,7 @@ void CPYTesterDlg::OnBnClickedBtnOpenScript()
 			}
 
 			m_editScript.SetWindowText(m_strScriptContent);
+			AddLogLine(_T("스크립트 파일을 열었습니다: ") + m_strCurrentScriptPath);
 		}
 		else
 		{
@@ -575,9 +656,7 @@ void CPYTesterDlg::OnBnClickedBtnSaveScript()
 			file.write(utf8Script, strlen(utf8Script));
 			file.close();
 			
-			AppendOutput(_T("파일이 저장되었습니다: "));
-			AppendOutput(m_strCurrentScriptPath);
-			AppendOutput(_T("\r\n"));
+			AddLogLine(_T("파일이 저장되었습니다: ") + m_strCurrentScriptPath);
 		}
 		else
 		{
